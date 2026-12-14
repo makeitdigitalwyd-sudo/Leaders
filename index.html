@@ -1,0 +1,2006 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Darul Huda Islamic University — Leadership & Duty Portal</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            emerald: {
+              950: '#022c22',
+              900: '#064e3b',
+              800: '#065f46',
+              700: '#047857',
+              600: '#059669',
+              50: '#ecfdf5',
+            },
+            gold: {
+              500: '#d97706',
+              400: '#f59e0b',
+              100: '#fef3c7',
+              50: '#fffbeb',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background-color: #f8fafc; color: #0f172a; }
+    .glass-card { background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(8px); }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-fade-in { animation: fadeIn 0.2s ease-out forwards; }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-emerald-100 selection:text-emerald-900">
+  <div id="app"></div>
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+  <div id="modal-root"></div>
+
+  <script>
+    // =========================================================================
+    // STATE & PERSISTENCE
+    // =========================================================================
+    const STORAGE_KEY = 'dhiu_leadership_portal_v1';
+
+    function createSamplePhotoSVG(label, bg1, bg2) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420" viewBox="0 0 640 420">
+        <defs>
+          <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="${bg1}"/>
+            <stop offset="100%" stop-color="${bg2}"/>
+          </linearGradient>
+        </defs>
+        <rect width="640" height="420" fill="url(#g)" rx="16"/>
+        <circle cx="520" cy="90" r="65" fill="rgba(255,255,255,0.12)"/>
+        <rect x="48" y="250" width="544" height="120" rx="14" fill="rgba(255,255,255,0.16)"/>
+        <text x="72" y="298" font-family="Inter, sans-serif" font-size="22" font-weight="700" fill="#ffffff">${label}</text>
+        <text x="72" y="334" font-family="Inter, sans-serif" font-size="15" fill="rgba(255,255,255,0.88)">Verified Photo Proof • Darul Huda Islamic University</text>
+      </svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    const DEFAULT_STATE = {
+      departmentLeaders: [
+        {
+          id: 'dl-1',
+          name: 'Usthad Abdul Rahman',
+          department: 'Fiqh & Usul al-Fiqh',
+          username: 'dept.fiqh',
+          password: 'FIQH-4821',
+          phone: '+91 98470 11223',
+          createdAt: '2026-12-01'
+        },
+        {
+          id: 'dl-2',
+          name: 'Usthad Muhammad Salih',
+          department: 'Arabic Language & Literature',
+          username: 'dept.arabic',
+          password: 'ARAB-7390',
+          phone: '+91 98470 44556',
+          createdAt: '2026-12-02'
+        },
+        {
+          id: 'dl-3',
+          name: 'Usthad Jafar Sadiq',
+          department: 'Campus Hospitality & Events',
+          username: 'dept.events',
+          password: 'EVNT-5104',
+          phone: '+91 98470 77889',
+          createdAt: '2026-12-03'
+        }
+      ],
+      students: [
+        { id: 'st-1', name: 'Muhammed Suhail', enrollNum: 'DH2401', departmentId: 'dl-1', batch: 'Degree Year 2', phone: '+91 95620 10001' },
+        { id: 'st-2', name: 'Ahmed Nabeel', enrollNum: 'DH2402', departmentId: 'dl-1', batch: 'Degree Year 2', phone: '+91 95620 10002' },
+        { id: 'st-3', name: 'Fathima Zuhra', enrollNum: 'DH2403', departmentId: 'dl-2', batch: 'Degree Year 1', phone: '+91 95620 10003' },
+        { id: 'st-4', name: 'Salmanul Faris', enrollNum: 'DH2404', departmentId: 'dl-3', batch: 'PG Year 1', phone: '+91 95620 10004' }
+      ],
+      campusTasks: [
+        {
+          id: 'ct-1',
+          title: 'Prepare Auditorium for Annual Arabic Seminar',
+          description: 'Coordinate seating, sound system check, and stage banner setup with department volunteers.',
+          departmentId: 'dl-3',
+          priority: 'High',
+          dueDate: '2026-12-16',
+          status: 'Completed',
+          verifiedByCampus: true,
+          leaderUpdateNote: 'Stage, audio, and 250 chairs arranged and inspected.',
+          photoProof: createSamplePhotoSVG('Auditorium Stage & Audio Ready', '#065f46', '#047857'),
+          updatedAt: '2026-12-14 14:20'
+        },
+        {
+          id: 'ct-2',
+          title: 'Compile Monthly Fiqh Research Abstracts',
+          description: 'Collect 10 student paper abstracts and submit formatted summary to Campus Academic Council.',
+          departmentId: 'dl-1',
+          priority: 'Medium',
+          dueDate: '2026-12-18',
+          status: 'In Progress',
+          verifiedByCampus: false,
+          leaderUpdateNote: '7 of 10 abstracts received; remaining 3 assigned to student coordinators.',
+          photoProof: '',
+          updatedAt: '2026-12-14 11:05'
+        },
+        {
+          id: 'ct-3',
+          title: 'Arabic Calligraphy Exhibition Notice Boards',
+          description: 'Mount new exhibition posters across Academic Block A & Library corridor.',
+          departmentId: 'dl-2',
+          priority: 'Low',
+          dueDate: '2026-12-20',
+          status: 'Pending',
+          verifiedByCampus: false,
+          leaderUpdateNote: '',
+          photoProof: '',
+          updatedAt: '2026-12-13 17:40'
+        }
+      ],
+      studentTasks: [
+        {
+          id: 'stt-1',
+          title: 'Verify Sound & Mic Check in Main Hall',
+          description: 'Test 4 wireless microphones and podium audio before seminar rehearsal.',
+          departmentId: 'dl-3',
+          studentId: 'st-4',
+          priority: 'High',
+          dueDate: '2026-12-15',
+          status: 'Completed',
+          verifiedByDept: true,
+          studentNote: 'All 4 mics tested with zero feedback. Batteries replaced.',
+          photoProof: createSamplePhotoSVG('Podium Mic & Mixer Check Complete', '#0f766e', '#059669'),
+          updatedAt: '2026-12-14 13:15'
+        },
+        {
+          id: 'stt-2',
+          title: 'Collect & Proofread Fiqh Abstracts (Batch A)',
+          description: 'Review formatting and citations for 5 submitted student papers.',
+          departmentId: 'dl-1',
+          studentId: 'st-1',
+          priority: 'High',
+          dueDate: '2026-12-16',
+          status: 'In Progress',
+          verifiedByDept: false,
+          studentNote: '3 papers proofread; working on the final 2 tonight.',
+          photoProof: '',
+          updatedAt: '2026-12-14 16:30'
+        },
+        {
+          id: 'stt-3',
+          title: 'Organize Reference Books in Dept Shelf',
+          description: 'Sort newly returned classical jurisprudence volumes by catalog number.',
+          departmentId: 'dl-1',
+          studentId: 'st-2',
+          priority: 'Medium',
+          dueDate: '2026-12-17',
+          status: 'Pending',
+          verifiedByDept: false,
+          studentNote: '',
+          photoProof: '',
+          updatedAt: '2026-12-14 09:00'
+        },
+        {
+          id: 'stt-4',
+          title: 'Draft Arabic Welcome Banner Text',
+          description: 'Prepare vowelized Arabic banner copy for the upcoming calligraphy week.',
+          departmentId: 'dl-2',
+          studentId: 'st-3',
+          priority: 'Medium',
+          dueDate: '2026-12-18',
+          status: 'Completed',
+          verifiedByDept: false,
+          studentNote: 'Drafted and uploaded photo of printed proof.',
+          photoProof: createSamplePhotoSVG('Arabic Banner Draft Proof', '#b45309', '#d97706'),
+          updatedAt: '2026-12-14 15:45'
+        }
+      ],
+      complaints: [
+        {
+          id: 'cmp-1',
+          title: 'Water Cooler Maintenance in Hostel Block B',
+          description: 'The ground-floor water cooler near Block B staircase is dispensing warm water since yesterday evening.',
+          category: 'Campus Facilities',
+          urgency: 'High',
+          studentId: 'st-1',
+          departmentId: 'dl-1',
+          status: 'Open',
+          notifiedCampus: true,
+          notifiedDept: true,
+          createdAt: '2026-12-14 08:45'
+        },
+        {
+          id: 'cmp-2',
+          title: 'Projector HDMI Cable Missing in Room 204',
+          description: 'Need a replacement HDMI cable for afternoon Arabic literature seminar.',
+          category: 'Academic Equipment',
+          urgency: 'Medium',
+          studentId: 'st-3',
+          departmentId: 'dl-2',
+          status: 'In Review',
+          notifiedCampus: true,
+          notifiedDept: true,
+          createdAt: '2026-12-13 14:10'
+        }
+      ]
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.departmentLeaders && parsed.students) return parsed;
+        }
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    let state = loadState();
+    let session = {
+      role: null, // 'campus' | 'dept' | 'student'
+      user: null,
+      activeTab: 'overview'
+    };
+    let chartInstances = {};
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function nowStr() {
+      const d = new Date();
+      return d.toISOString().slice(0, 10) + ' ' + d.toTimeString().slice(0, 5);
+    }
+
+    function uid(prefix) {
+      return prefix + '-' + Math.random().toString(36).slice(2, 8);
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // =========================================================================
+    // TOASTS & MODALS
+    // =========================================================================
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const id = uid('toast');
+      const colors = {
+        success: 'bg-emerald-900 text-white border-emerald-700',
+        error: 'bg-rose-900 text-white border-rose-700',
+        info: 'bg-slate-900 text-white border-slate-700',
+        warning: 'bg-amber-900 text-white border-amber-700'
+      };
+      const iconName = type === 'success' ? 'check-circle-2' : type === 'error' ? 'alert-circle' : type === 'warning' ? 'bell' : 'info';
+      const el = document.createElement('div');
+      el.id = id;
+      el.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border shadow-lg text-sm font-medium animate-fade-in ${colors[type] || colors.info}`;
+      el.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4 shrink-0"></i><span class="flex-1">${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      if (window.lucide) lucide.createIcons();
+      setTimeout(() => {
+        const node = document.getElementById(id);
+        if (node) node.remove();
+      }, 3600);
+    }
+
+    function closeModal() {
+      document.getElementById('modal-root').innerHTML = '';
+    }
+
+    function openModal(title, bodyHtml, maxWidth = 'max-w-lg') {
+      const root = document.getElementById('modal-root');
+      root.innerHTML = `
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-fade-in" id="modal-backdrop">
+          <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full ${maxWidth} max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-slate-50/70">
+              <h3 class="text-base font-semibold text-slate-900">${escapeHtml(title)}</h3>
+              <button type="button" id="modal-close-btn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+                <i data-lucide="x" class="w-5 h-5"></i>
+              </button>
+            </div>
+            <div class="p-5 overflow-y-auto scrollbar-thin">${bodyHtml}</div>
+          </div>
+        </div>
+      `;
+      document.getElementById('modal-close-btn').addEventListener('click', closeModal);
+      document.getElementById('modal-backdrop').addEventListener('click', (e) => {
+        if (e.target.id === 'modal-backdrop') closeModal();
+      });
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function openPhotoModal(src, title, subtitle) {
+      openModal(title || 'Task Photo Proof', `
+        <div class="space-y-3">
+          <div class="rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+            <img src="${src}" alt="Task photo proof" class="w-full max-h-[60vh] object-contain mx-auto" />
+          </div>
+          ${subtitle ? `<p class="text-sm text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-200">${escapeHtml(subtitle)}</p>` : ''}
+        </div>
+      `, 'max-w-2xl');
+    }
+
+    // =========================================================================
+    // WHATSAPP REPORT GENERATOR
+    // =========================================================================
+    function buildWhatsAppReportText(scope = 'all') {
+      const dateStr = new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+      const lines = [];
+      lines.push(`*DARUL HUDA ISLAMIC UNIVERSITY*`);
+      lines.push(`*Leadership & Duty Progress Report*`);
+      lines.push(`Date: ${dateStr}`);
+      lines.push('');
+
+      if (scope === 'all' || session.role === 'campus') {
+        const cTotal = state.campusTasks.length;
+        const cDone = state.campusTasks.filter(t => t.status === 'Completed').length;
+        const cVerified = state.campusTasks.filter(t => t.verifiedByCampus).length;
+        const sTotal = state.studentTasks.length;
+        const sDone = state.studentTasks.filter(t => t.status === 'Completed').length;
+        const openCmp = state.complaints.filter(c => c.status !== 'Resolved').length;
+
+        lines.push(`*1. CAMPUS OVERVIEW*`);
+        lines.push(`• Department Leaders: ${state.departmentLeaders.length}`);
+        lines.push(`• Enrolled Students: ${state.students.length}`);
+        lines.push(`• Campus->Dept Tasks: ${cDone}/${cTotal} Completed (${cVerified} Verified)`);
+        lines.push(`• Student Duties: ${sDone}/${sTotal} Completed`);
+        lines.push(`• Active Complaints: ${openCmp}`);
+        lines.push('');
+
+        lines.push(`*2. DEPARTMENT LEADER TASKS*`);
+        state.campusTasks.forEach((t, i) => {
+          const dl = state.departmentLeaders.find(d => d.id === t.departmentId);
+          lines.push(`${i + 1}. *${t.title}* [${t.status}]`);
+          lines.push(`   Dept: ${dl ? dl.department : 'N/A'} (${dl ? dl.name : 'Unassigned'}) | Due: ${t.dueDate}`);
+          if (t.leaderUpdateNote) lines.push(`   Note: ${t.leaderUpdateNote}`);
+          lines.push(`   Photo Proof: ${t.photoProof ? 'Attached' : 'Pending'} | Campus Verified: ${t.verifiedByCampus ? 'Yes' : 'No'}`);
+        });
+        lines.push('');
+
+        lines.push(`*3. STUDENT DUTIES SUMMARY*`);
+        state.studentTasks.forEach((t, i) => {
+          const st = state.students.find(s => s.id === t.studentId);
+          lines.push(`${i + 1}. ${t.title} — ${st ? `${st.name} (${st.enrollNum})` : 'N/A'} [${t.status}]${t.photoProof ? ' [Photo]' : ''}`);
+        });
+        lines.push('');
+
+        lines.push(`*4. STUDENT COMPLAINTS*`);
+        if (state.complaints.length === 0) {
+          lines.push('No complaints reported.');
+        } else {
+          state.complaints.forEach((c, i) => {
+            const st = state.students.find(s => s.id === c.studentId);
+            lines.push(`${i + 1}. [${c.status}] ${c.title} (${c.urgency}) — by ${st ? `${st.name} (${st.enrollNum})` : 'Student'}`);
+          });
+        }
+      } else if (session.role === 'dept') {
+        const dept = session.user;
+        const myCampusTasks = state.campusTasks.filter(t => t.departmentId === dept.id);
+        const myStudents = state.students.filter(s => s.departmentId === dept.id);
+        const myStudentTasks = state.studentTasks.filter(t => t.departmentId === dept.id);
+        const myComplaints = state.complaints.filter(c => c.departmentId === dept.id);
+
+        lines.push(`*Department:* ${dept.department}`);
+        lines.push(`*Leader:* ${dept.name}`);
+        lines.push(`• Students: ${myStudents.length}`);
+        lines.push(`• Campus Tasks: ${myCampusTasks.filter(t => t.status === 'Completed').length}/${myCampusTasks.length} Done`);
+        lines.push(`• Student Duties: ${myStudentTasks.filter(t => t.status === 'Completed').length}/${myStudentTasks.length} Done`);
+        lines.push('');
+        lines.push(`*Campus Tasks Assigned to Dept:*`);
+        myCampusTasks.forEach((t, i) => {
+          lines.push(`${i + 1}. ${t.title} [${t.status}] (Due ${t.dueDate})`);
+        });
+        lines.push('');
+        lines.push(`*Student Duties:*`);
+        myStudentTasks.forEach((t, i) => {
+          const st = state.students.find(s => s.id === t.studentId);
+          lines.push(`${i + 1}. ${t.title} — ${st ? `${st.name} (${st.enrollNum})` : ''} [${t.status}]`);
+        });
+        if (myComplaints.length > 0) {
+          lines.push('');
+          lines.push(`*Complaints:*`);
+          myComplaints.forEach((c, i) => {
+            lines.push(`${i + 1}. [${c.status}] ${c.title} (${c.urgency})`);
+          });
+        }
+      }
+
+      return lines.join('\n');
+    }
+
+    function openWhatsAppReportModal() {
+      const reportText = buildWhatsAppReportText('all');
+      const waUrl = `https://wa.me/?text=${encodeURIComponent(reportText)}`;
+      openModal('Export & Send Report to WhatsApp', `
+        <div class="space-y-4">
+          <p class="text-sm text-slate-600">Preview the formatted leadership report below. Click <strong>Send via WhatsApp</strong> to open WhatsApp with the full report ready to share, or copy it to your clipboard.</p>
+          <textarea id="wa-report-preview" rows="12" class="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600">${escapeHtml(reportText)}</textarea>
+          <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+            <button type="button" id="copy-report-btn" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 transition">
+              <i data-lucide="copy" class="w-4 h-4"></i> Copy Text
+            </button>
+            <a id="send-wa-link" href="${waUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 text-white text-sm font-semibold hover:bg-emerald-800 transition shadow-sm">
+              <i data-lucide="send" class="w-4 h-4"></i> Send to WhatsApp
+            </a>
+          </div>
+        </div>
+      `, 'max-w-xl');
+
+      const previewEl = document.getElementById('wa-report-preview');
+      const waLinkEl = document.getElementById('send-wa-link');
+      previewEl.addEventListener('input', () => {
+        waLinkEl.href = `https://wa.me/?text=${encodeURIComponent(previewEl.value)}`;
+      });
+
+      document.getElementById('copy-report-btn').addEventListener('click', () => {
+        copyText(previewEl.value, 'Report copied to clipboard!');
+      });
+    }
+
+    function copyText(text, successMsg = 'Copied to clipboard!') {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+      } else {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (e) {
+        showToast('Unable to copy automatically. Please select and copy manually.', 'error');
+      }
+      ta.remove();
+    }
+
+    // =========================================================================
+    // LOGIN & AUTHENTICATION
+    // =========================================================================
+    let loginRoleHint = 'campus'; // 'campus' | 'dept' | 'student'
+
+    function renderLogin() {
+      const app = document.getElementById('app');
+      app.innerHTML = `
+        <div class="min-h-screen bg-gradient-to-br from-emerald-950 via-emerald-900 to-slate-900 flex flex-col justify-center py-8 px-4 sm:px-6 lg:px-8">
+          <div class="max-w-md w-full mx-auto">
+            <!-- Institution Crest -->
+            <div class="text-center mb-6">
+              <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-white/10 border border-white/20 shadow-lg mb-3">
+                <svg class="w-8 h-8 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M12 2L3 7v10l9 5 9-5V7l-9-5z"/>
+                  <path d="M12 22V12"/>
+                  <path d="M21 7l-9 5-9-5"/>
+                </svg>
+              </div>
+              <h1 class="text-2xl font-bold text-white tracking-tight">Darul Huda Islamic University</h1>
+              <p class="text-emerald-200 text-sm mt-1">Campus Leadership, Duty & Complaint Portal</p>
+            </div>
+
+            <!-- Login Card -->
+            <div class="bg-white rounded-2xl shadow-2xl border border-emerald-800/20 overflow-hidden">
+              <!-- Role Selector Tabs -->
+              <div class="grid grid-cols-3 bg-slate-100 p-1.5 gap-1">
+                <button type="button" data-role-tab="campus" class="role-tab py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold transition ${loginRoleHint === 'campus' ? 'bg-white text-emerald-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}">
+                  Campus Leader
+                </button>
+                <button type="button" data-role-tab="dept" class="role-tab py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold transition ${loginRoleHint === 'dept' ? 'bg-white text-emerald-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}">
+                  Dept Leader
+                </button>
+                <button type="button" data-role-tab="student" class="role-tab py-2 px-2 rounded-xl text-xs sm:text-sm font-semibold transition ${loginRoleHint === 'student' ? 'bg-white text-emerald-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}">
+                  Student
+                </button>
+              </div>
+
+              <form id="login-form" class="p-6 space-y-4">
+                <div>
+                  <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5" for="login-username">Username</label>
+                  <div class="relative">
+                    <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input id="login-username" type="text" required autocomplete="username"
+                      placeholder="${loginRoleHint === 'campus' ? 'campus@leader' : loginRoleHint === 'dept' ? 'e.g. dept.fiqh' : 'student'}"
+                      class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-transparent" />
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5" for="login-password">
+                    ${loginRoleHint === 'student' ? 'Enrollment / Admission Number' : 'Password'}
+                  </label>
+                  <div class="relative">
+                    <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input id="login-password" type="password" required
+                      placeholder="${loginRoleHint === 'campus' ? '8606971566' : loginRoleHint === 'dept' ? 'Generated leader password' : 'e.g. DH2401'}"
+                      class="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-transparent" />
+                    <button type="button" id="toggle-pw-btn" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">
+                      <i data-lucide="eye" class="w-4 h-4"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <div id="login-error" class="hidden text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5"></div>
+
+                <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2">
+                  <span>Sign In to Portal</span>
+                  <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </button>
+              </form>
+
+              <!-- Quick Demo Fill Box -->
+              <div class="px-6 pb-5 pt-2 border-t border-slate-100 bg-slate-50/70">
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Quick Access Credentials</p>
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" data-quick-login="campus" class="text-xs px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 font-medium transition">
+                    Campus: campus@leader
+                  </button>
+                  ${state.departmentLeaders[0] ? `
+                  <button type="button" data-quick-login="dept" class="text-xs px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 font-medium transition">
+                    Dept: ${escapeHtml(state.departmentLeaders[0].username)}
+                  </button>` : ''}
+                  ${state.students[0] ? `
+                  <button type="button" data-quick-login="student" class="text-xs px-2.5 py-1.5 rounded-lg bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100 font-medium transition">
+                    Student: ${escapeHtml(state.students[0].enrollNum)}
+                  </button>` : ''}
+                </div>
+              </div>
+            </div>
+
+            <div class="text-center mt-4">
+              <button type="button" id="reset-demo-login-btn" class="text-xs text-emerald-200/80 hover:text-white underline underline-offset-2">
+                Reset Demo Data
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      if (window.lucide) lucide.createIcons();
+
+      document.querySelectorAll('.role-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          loginRoleHint = btn.getAttribute('data-role-tab');
+          renderLogin();
+        });
+      });
+
+      const pwInput = document.getElementById('login-password');
+      document.getElementById('toggle-pw-btn').addEventListener('click', () => {
+        pwInput.type = pwInput.type === 'password' ? 'text' : 'password';
+      });
+
+      document.querySelectorAll('[data-quick-login]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const kind = btn.getAttribute('data-quick-login');
+          const uEl = document.getElementById('login-username');
+          const pEl = document.getElementById('login-password');
+          if (kind === 'campus') {
+            uEl.value = 'campus@leader';
+            pEl.value = '8606971566';
+          } else if (kind === 'dept' && state.departmentLeaders[0]) {
+            uEl.value = state.departmentLeaders[0].username;
+            pEl.value = state.departmentLeaders[0].password;
+          } else if (kind === 'student' && state.students[0]) {
+            uEl.value = 'student';
+            pEl.value = state.students[0].enrollNum;
+          }
+          showToast('Credentials filled. Click Sign In to enter.', 'info');
+        });
+      });
+
+      document.getElementById('reset-demo-login-btn').addEventListener('click', () => {
+        state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+        saveState();
+        showToast('Demo data restored to defaults.');
+        renderLogin();
+      });
+
+      document.getElementById('login-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const username = document.getElementById('login-username').value.trim();
+        const password = document.getElementById('login-password').value.trim();
+        const errEl = document.getElementById('login-error');
+
+        // 1. Campus Leader check
+        if (username === 'campus@leader' && password === '8606971566') {
+          session = { role: 'campus', user: { name: 'Campus Leadership Council', username: 'campus@leader' }, activeTab: 'overview' };
+          showToast('Welcome, Campus Leader!');
+          renderApp();
+          return;
+        }
+
+        // 2. Student check (username: student, password: enrollNum)
+        if (username.toLowerCase() === 'student') {
+          const foundStudent = state.students.find(s => s.enrollNum.toLowerCase() === password.toLowerCase());
+          if (foundStudent) {
+            session = { role: 'student', user: foundStudent, activeTab: 'duties' };
+            showToast(`Welcome, ${foundStudent.name} (${foundStudent.enrollNum})`);
+            renderApp();
+            return;
+          }
+        }
+
+        // 3. Department Leader check
+        const foundDept = state.departmentLeaders.find(
+          d => d.username.toLowerCase() === username.toLowerCase() && d.password === password
+        );
+        if (foundDept) {
+          session = { role: 'dept', user: foundDept, activeTab: 'overview' };
+          showToast(`Welcome, ${foundDept.name}!`);
+          renderApp();
+          return;
+        }
+
+        errEl.textContent = 'Invalid credentials. Check your username and password (for students, use username "student" and your Enrollment Number as password).';
+        errEl.classList.remove('hidden');
+      });
+    }
+
+    // =========================================================================
+    // SHARED UI HELPERS
+    // =========================================================================
+    function statusBadge(status) {
+      const map = {
+        'Completed': 'bg-emerald-50 text-emerald-800 border-emerald-200',
+        'In Progress': 'bg-amber-50 text-amber-800 border-amber-200',
+        'Pending': 'bg-slate-100 text-slate-700 border-slate-200',
+        'Open': 'bg-rose-50 text-rose-800 border-rose-200',
+        'In Review': 'bg-amber-50 text-amber-800 border-amber-200',
+        'Resolved': 'bg-emerald-50 text-emerald-800 border-emerald-200'
+      };
+      return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${map[status] || map['Pending']}">${escapeHtml(status)}</span>`;
+    }
+
+    function priorityBadge(priority) {
+      const map = {
+        'High': 'text-rose-700 bg-rose-50 border-rose-200',
+        'Medium': 'text-amber-700 bg-amber-50 border-amber-200',
+        'Low': 'text-sky-700 bg-sky-50 border-sky-200'
+      };
+      return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${map[priority] || map['Medium']}">${escapeHtml(priority)}</span>`;
+    }
+
+    function generateRandomPassword(prefix = 'DH') {
+      const digits = Math.floor(1000 + Math.random() * 9000);
+      const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+      const c1 = letters[Math.floor(Math.random() * letters.length)];
+      const c2 = letters[Math.floor(Math.random() * letters.length)];
+      return `${prefix}-${c1}${c2}${digits}`;
+    }
+
+    function handlePhotoFileInput(fileInput, callback) {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      if (file.size > 2.5 * 1024 * 1024) {
+        showToast('Please select an image smaller than 2.5 MB.', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => callback(e.target.result);
+      reader.readAsDataURL(file);
+    }
+
+    // =========================================================================
+    // MAIN SHELL
+    // =========================================================================
+    function renderApp() {
+      if (!session.role) {
+        renderLogin();
+        return;
+      }
+
+      // Destroy previous charts before re-rendering DOM
+      Object.values(chartInstances).forEach(ch => { try { ch.destroy(); } catch(e) {} });
+      chartInstances = {};
+
+      const openComplaintsCount = session.role === 'dept'
+        ? state.complaints.filter(c => c.departmentId === session.user.id && c.status !== 'Resolved').length
+        : state.complaints.filter(c => c.status !== 'Resolved').length;
+
+      const navItems = session.role === 'campus' ? [
+        { id: 'overview', label: 'Overview', icon: 'layout-dashboard' },
+        { id: 'dept-tasks', label: 'Dept Tasks', icon: 'clipboard-list' },
+        { id: 'dept-leaders', label: 'Dept Leaders', icon: 'user-plus' },
+        { id: 'student-updates', label: 'Student Progress', icon: 'graduation-cap' },
+        { id: 'complaints', label: 'Complaints', icon: 'megaphone', badge: openComplaintsCount }
+      ] : session.role === 'dept' ? [
+        { id: 'overview', label: 'Overview', icon: 'layout-dashboard' },
+        { id: 'campus-tasks', label: 'Campus Tasks', icon: 'inbox' },
+        { id: 'student-tasks', label: 'Student Duties', icon: 'check-square' },
+        { id: 'students', label: 'Students', icon: 'users' },
+        { id: 'complaints', label: 'Complaints', icon: 'megaphone', badge: openComplaintsCount }
+      ] : [
+        { id: 'duties', label: 'My Duties & Analytics', icon: 'bar-chart-3' },
+        { id: 'complaints', label: 'Report Complaint', icon: 'megaphone', badge: openComplaintsCount }
+      ];
+
+      const roleBadge = session.role === 'campus'
+        ? { text: 'Campus Leader Panel', cls: 'bg-emerald-100 text-emerald-900 border-emerald-200' }
+        : session.role === 'dept'
+        ? { text: 'Department Leader Panel', cls: 'bg-amber-100 text-amber-900 border-amber-200' }
+        : { text: 'Student Duty Panel', cls: 'bg-sky-100 text-sky-900 border-sky-200' };
+
+      const userDisplay = session.role === 'campus'
+        ? 'Campus Council (campus@leader)'
+        : session.role === 'dept'
+        ? `${session.user.name} • ${session.user.department}`
+        : `${session.user.name} (${session.user.enrollNum})`;
+
+      document.getElementById('app').innerHTML = `
+        <div class="min-h-screen flex flex-col lg:flex-row">
+          <!-- Sidebar (Desktop) / Top Header (Mobile) -->
+          <aside class="lg:w-64 bg-emerald-950 text-white flex flex-col shrink-0">
+            <div class="p-4 sm:p-5 flex items-center justify-between border-b border-emerald-900/80">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-emerald-800/80 border border-emerald-700 flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 2L3 7v10l9 5 9-5V7l-9-5z"/>
+                    <path d="M12 22V12"/>
+                  </svg>
+                </div>
+                <div class="min-w-0">
+                  <div class="text-sm font-bold leading-tight truncate">DHIU Portal</div>
+                  <div class="text-[11px] text-emerald-300 truncate">Darul Huda University</div>
+                </div>
+              </div>
+              <button type="button" id="mobile-logout-btn" class="lg:hidden p-2 rounded-lg text-emerald-200 hover:bg-emerald-900" title="Sign Out">
+                <i data-lucide="log-out" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <!-- Nav Links -->
+            <nav class="flex lg:flex-col gap-1 p-2 sm:p-3 overflow-x-auto lg:overflow-visible scrollbar-thin flex-1">
+              ${navItems.map(item => {
+                const active = session.activeTab === item.id;
+                return `
+                  <button type="button" data-nav-tab="${item.id}" class="flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition ${active ? 'bg-emerald-800 text-white shadow-sm' : 'text-emerald-200/85 hover:bg-emerald-900/70 hover:text-white'}">
+                    <span class="flex items-center gap-2.5">
+                      <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0"></i>
+                      <span>${escapeHtml(item.label)}</span>
+                    </span>
+                    ${item.badge > 0 ? `<span class="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-rose-500 text-white">${item.badge}</span>` : ''}
+                  </button>
+                `;
+              }).join('')}
+            </nav>
+
+            <!-- User Footer (Desktop) -->
+            <div class="hidden lg:block p-4 border-t border-emerald-900/80 space-y-3">
+              <div class="text-xs text-emerald-200/90 leading-snug">
+                <div class="font-semibold text-white truncate">${escapeHtml(session.user.name)}</div>
+                <div class="truncate text-emerald-300/80 text-[11px]">${session.role === 'dept' ? escapeHtml(session.user.department) : session.role === 'student' ? 'Enroll: ' + escapeHtml(session.user.enrollNum) : 'campus@leader'}</div>
+              </div>
+              <button type="button" id="desktop-logout-btn" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-xs font-semibold text-emerald-100 transition">
+                <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Sign Out
+              </button>
+            </div>
+          </aside>
+
+          <!-- Main Content -->
+          <div class="flex-1 flex flex-col min-w-0">
+            <!-- Top Bar -->
+            <header class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30">
+              <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+                <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border ${roleBadge.cls}">${roleBadge.text}</span>
+                <span class="text-xs sm:text-sm text-slate-500 truncate">${escapeHtml(userDisplay)}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                ${session.role !== 'student' ? `
+                  <button type="button" id="top-whatsapp-btn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition shadow-sm">
+                    <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                    <span>WhatsApp Report</span>
+                  </button>
+                ` : ''}
+                ${openComplaintsCount > 0 ? `
+                  <button type="button" id="top-alert-btn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-semibold transition">
+                    <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i>
+                    <span>${openComplaintsCount} Alert${openComplaintsCount > 1 ? 's' : ''}</span>
+                  </button>
+                ` : ''}
+              </div>
+            </header>
+
+            <!-- Panel Body -->
+            <main id="panel-body" class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6"></main>
+          </div>
+        </div>
+      `;
+
+      document.querySelectorAll('[data-nav-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          session.activeTab = btn.getAttribute('data-nav-tab');
+          renderApp();
+        });
+      });
+
+      const logoutFn = () => {
+        session = { role: null, user: null, activeTab: 'overview' };
+        renderLogin();
+      };
+      const dLog = document.getElementById('desktop-logout-btn');
+      const mLog = document.getElementById('mobile-logout-btn');
+      if (dLog) dLog.addEventListener('click', logoutFn);
+      if (mLog) mLog.addEventListener('click', logoutFn);
+
+      const waBtn = document.getElementById('top-whatsapp-btn');
+      if (waBtn) waBtn.addEventListener('click', openWhatsAppReportModal);
+
+      const alertBtn = document.getElementById('top-alert-btn');
+      if (alertBtn) {
+        alertBtn.addEventListener('click', () => {
+          session.activeTab = 'complaints';
+          renderApp();
+        });
+      }
+
+      if (session.role === 'campus') renderCampusPanel();
+      else if (session.role === 'dept') renderDeptPanel();
+      else renderStudentPanel();
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 1. CAMPUS LEADER PANEL
+    // =========================================================================
+    function renderCampusPanel() {
+      const body = document.getElementById('panel-body');
+      const tab = session.activeTab;
+
+      if (tab === 'overview') {
+        const totalCampusTasks = state.campusTasks.length;
+        const doneCampusTasks = state.campusTasks.filter(t => t.status === 'Completed').length;
+        const verifiedTasks = state.campusTasks.filter(t => t.verifiedByCampus).length;
+        const openComplaints = state.complaints.filter(c => c.status !== 'Resolved').length;
+
+        body.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+                <span>Department Leaders</span>
+                <i data-lucide="users" class="w-4 h-4 text-emerald-700"></i>
+              </div>
+              <div class="text-2xl font-bold text-slate-900 mt-2">${state.departmentLeaders.length}</div>
+              <div class="text-xs text-slate-500 mt-1">${state.students.length} enrolled students across depts</div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+                <span>Dept Tasks Completed</span>
+                <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-700"></i>
+              </div>
+              <div class="text-2xl font-bold text-slate-900 mt-2">${doneCampusTasks} / ${totalCampusTasks}</div>
+              <div class="text-xs text-emerald-700 font-medium mt-1">${verifiedTasks} verified with photo proof</div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+                <span>Student Duties</span>
+                <i data-lucide="graduation-cap" class="w-4 h-4 text-amber-600"></i>
+              </div>
+              <div class="text-2xl font-bold text-slate-900 mt-2">${state.studentTasks.filter(t => t.status === 'Completed').length} / ${state.studentTasks.length}</div>
+              <div class="text-xs text-slate-500 mt-1">Assigned by department leaders</div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+                <span>Active Complaints</span>
+                <i data-lucide="megaphone" class="w-4 h-4 text-rose-600"></i>
+              </div>
+              <div class="text-2xl font-bold text-rose-700 mt-2">${openComplaints}</div>
+              <div class="text-xs text-slate-500 mt-1">${state.complaints.length} total reported</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h2 class="text-base font-bold text-slate-900">Department Task Updates & Photo Proofs</h2>
+                  <p class="text-xs text-slate-500">Latest status updates submitted by department leaders</p>
+                </div>
+                <button type="button" id="ov-assign-btn" class="px-3 py-1.5 rounded-xl bg-emerald-800 text-white text-xs font-semibold hover:bg-emerald-900 transition">+ Assign Task</button>
+              </div>
+              <div class="space-y-3">
+                ${state.campusTasks.map(t => renderCampusTaskRow(t)).join('')}
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col">
+              <h2 class="text-base font-bold text-slate-900 mb-1">Task Status Breakdown</h2>
+              <p class="text-xs text-slate-500 mb-4">Campus & Student tasks combined</p>
+              <div class="relative h-60 flex-1">
+                <canvas id="campus-overview-chart"></canvas>
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('ov-assign-btn').addEventListener('click', openAssignCampusTaskModal);
+        bindCampusTaskActions();
+        renderOverviewChart('campus-overview-chart', [...state.campusTasks, ...state.studentTasks]);
+      }
+
+      else if (tab === 'dept-tasks') {
+        body.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">Assign & Verify Department Leader Tasks</h2>
+              <p class="text-xs text-slate-500">Assign tasks to department leaders and verify their photo proofs</p>
+            </div>
+            <button type="button" id="new-campus-task-btn" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-semibold shadow-sm transition">
+              <i data-lucide="plus" class="w-4 h-4"></i> Assign Task to Dept Leader
+            </button>
+          </div>
+          <div class="space-y-3">
+            ${state.campusTasks.length ? state.campusTasks.map(t => renderCampusTaskRow(t)).join('') : '<div class="bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">No tasks assigned yet.</div>'}
+          </div>
+        `;
+        document.getElementById('new-campus-task-btn').addEventListener('click', openAssignCampusTaskModal);
+        bindCampusTaskActions();
+      }
+
+      else if (tab === 'dept-leaders') {
+        body.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">Department Leaders Directory</h2>
+              <p class="text-xs text-slate-500">Add department leaders and generate login passwords for them</p>
+            </div>
+            <button type="button" id="add-dept-leader-btn" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-semibold shadow-sm transition">
+              <i data-lucide="user-plus" class="w-4 h-4"></i> Add Department Leader
+            </button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            ${state.departmentLeaders.map(dl => `
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <span class="inline-block px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 text-[11px] font-semibold border border-emerald-200 mb-1">${escapeHtml(dl.department)}</span>
+                    <h3 class="text-base font-bold text-slate-900">${escapeHtml(dl.name)}</h3>
+                    <p class="text-xs text-slate-500">${escapeHtml(dl.phone || 'No phone')}</p>
+                  </div>
+                  <button type="button" data-regen-pw="${dl.id}" class="p-2 rounded-lg text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 transition" title="Regenerate Password">
+                    <i data-lucide="key-round" class="w-4 h-4"></i>
+                  </button>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-1.5 text-xs">
+                  <div class="flex items-center justify-between">
+                    <span class="text-slate-500">Username:</span>
+                    <span class="font-mono font-semibold text-slate-800">${escapeHtml(dl.username)}</span>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <span class="text-slate-500">Password:</span>
+                    <span class="font-mono font-semibold text-emerald-800">${escapeHtml(dl.password)}</span>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between pt-1">
+                  <span class="text-xs text-slate-500">${state.students.filter(s => s.departmentId === dl.id).length} Students</span>
+                  <button type="button" data-copy-dl="${dl.id}" class="text-xs font-semibold text-emerald-700 hover:text-emerald-900 inline-flex items-center gap-1">
+                    <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy Login
+                  </button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+
+        document.getElementById('add-dept-leader-btn').addEventListener('click', openAddDeptLeaderModal);
+        document.querySelectorAll('[data-copy-dl]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const dl = state.departmentLeaders.find(d => d.id === btn.getAttribute('data-copy-dl'));
+            if (dl) copyText(`DHIU Dept Leader Login\nDepartment: ${dl.department}\nUsername: ${dl.username}\nPassword: ${dl.password}`, 'Leader credentials copied!');
+          });
+        });
+        document.querySelectorAll('[data-regen-pw]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const dl = state.departmentLeaders.find(d => d.id === btn.getAttribute('data-regen-pw'));
+            if (dl) {
+              dl.password = generateRandomPassword('DH');
+              saveState();
+              showToast(`New password generated for ${dl.name}: ${dl.password}`);
+              renderApp();
+            }
+          });
+        });
+      }
+
+      else if (tab === 'student-updates') {
+        body.innerHTML = `
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Student Duties & Photo Proof Feed</h2>
+            <p class="text-xs text-slate-500">Monitor how student duties are progressing across all departments</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                  <tr>
+                    <th class="px-4 py-3 font-semibold">Student</th>
+                    <th class="px-4 py-3 font-semibold">Department</th>
+                    <th class="px-4 py-3 font-semibold">Duty</th>
+                    <th class="px-4 py-3 font-semibold">Status</th>
+                    <th class="px-4 py-3 font-semibold">Photo Proof</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${state.studentTasks.map(t => {
+                    const st = state.students.find(s => s.id === t.studentId);
+                    const dl = state.departmentLeaders.find(d => d.id === t.departmentId);
+                    return `
+                      <tr class="hover:bg-slate-50/60">
+                        <td class="px-4 py-3">
+                          <div class="font-semibold text-slate-900">${escapeHtml(st ? st.name : 'Unknown')}</div>
+                          <div class="text-xs text-slate-500 font-mono">${escapeHtml(st ? st.enrollNum : '')}</div>
+                        </td>
+                        <td class="px-4 py-3 text-xs text-slate-600">${escapeHtml(dl ? dl.department : 'N/A')}</td>
+                        <td class="px-4 py-3">
+                          <div class="font-medium text-slate-900">${escapeHtml(t.title)}</div>
+                          ${t.studentNote ? `<div class="text-xs text-slate-500 mt-0.5">${escapeHtml(t.studentNote)}</div>` : ''}
+                        </td>
+                        <td class="px-4 py-3">${statusBadge(t.status)}</td>
+                        <td class="px-4 py-3">
+                          ${t.photoProof ? `<button type="button" data-view-st-photo="${t.id}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold hover:bg-emerald-100"><i data-lucide="image" class="w-3.5 h-3.5"></i> View Photo</button>` : '<span class="text-xs text-slate-400">None</span>'}
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+        document.querySelectorAll('[data-view-st-photo]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const t = state.studentTasks.find(x => x.id === btn.getAttribute('data-view-st-photo'));
+            if (t && t.photoProof) openPhotoModal(t.photoProof, t.title, t.studentNote);
+          });
+        });
+      }
+
+      else if (tab === 'complaints') {
+        renderComplaintsView(true);
+      }
+    }
+
+    function renderCampusTaskRow(t) {
+      const dl = state.departmentLeaders.find(d => d.id === t.departmentId);
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                ${statusBadge(t.status)}
+                ${priorityBadge(t.priority)}
+                ${t.verifiedByCampus ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-700 text-white text-[11px] font-semibold"><i data-lucide="shield-check" class="w-3 h-3"></i> Verified</span>' : ''}
+              </div>
+              <h3 class="text-base font-bold text-slate-900">${escapeHtml(t.title)}</h3>
+              <p class="text-xs text-slate-600">${escapeHtml(t.description)}</p>
+            </div>
+            <div class="text-right text-xs text-slate-500">
+              <div class="font-semibold text-slate-800">${escapeHtml(dl ? dl.department : 'Unassigned')}</div>
+              <div>${escapeHtml(dl ? dl.name : '')}</div>
+              <div class="mt-0.5">Due: ${escapeHtml(t.dueDate)}</div>
+            </div>
+          </div>
+
+          ${t.leaderUpdateNote || t.photoProof ? `
+            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+              <div class="text-xs text-slate-700 flex-1 min-w-[200px]">
+                <span class="font-semibold text-slate-900">Dept Leader Update:</span>
+                ${escapeHtml(t.leaderUpdateNote || 'Photo proof uploaded.')}
+              </div>
+              <div class="flex items-center gap-2">
+                ${t.photoProof ? `<button type="button" data-view-ct-photo="${t.id}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-800 hover:bg-slate-100"><i data-lucide="image" class="w-3.5 h-3.5 text-emerald-700"></i> Inspect Photo</button>` : ''}
+                ${!t.verifiedByCampus && t.status === 'Completed' ? `<button type="button" data-verify-ct="${t.id}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800"><i data-lucide="check" class="w-3.5 h-3.5"></i> Verify Solved</button>` : ''}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function bindCampusTaskActions() {
+      document.querySelectorAll('[data-view-ct-photo]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const t = state.campusTasks.find(x => x.id === btn.getAttribute('data-view-ct-photo'));
+          if (t && t.photoProof) openPhotoModal(t.photoProof, t.title, t.leaderUpdateNote);
+        });
+      });
+      document.querySelectorAll('[data-verify-ct]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const t = state.campusTasks.find(x => x.id === btn.getAttribute('data-verify-ct'));
+          if (t) {
+            t.verifiedByCampus = true;
+            saveState();
+            showToast('Task verified as solved!');
+            renderApp();
+          }
+        });
+      });
+    }
+
+    function openAddDeptLeaderModal() {
+      const initialPw = generateRandomPassword('DH');
+      openModal('Add Department Leader', `
+        <form id="add-dl-form" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Leader Full Name</label>
+            <input id="dl-name" type="text" required placeholder="e.g. Usthad Ibrahim Kutty" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Department Name</label>
+            <input id="dl-dept" type="text" required placeholder="e.g. Hadith & Sunnah" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Login Username</label>
+              <input id="dl-user" type="text" required placeholder="e.g. dept.hadith" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-mono focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Phone Number</label>
+              <input id="dl-phone" type="text" placeholder="+91 98..." class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Generated Password (editable)</label>
+            <div class="flex gap-2">
+              <input id="dl-pw" type="text" required value="${initialPw}" class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-mono font-semibold text-emerald-800 bg-emerald-50/50 focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+              <button type="button" id="dl-gen-pw-btn" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Generate
+              </button>
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-semibold">Save & Create Login</button>
+          </div>
+        </form>
+      `);
+
+      document.getElementById('dl-gen-pw-btn').addEventListener('click', () => {
+        document.getElementById('dl-pw').value = generateRandomPassword('DH');
+      });
+
+      document.getElementById('add-dl-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const username = document.getElementById('dl-user').value.trim();
+        if (state.departmentLeaders.some(d => d.username.toLowerCase() === username.toLowerCase())) {
+          showToast('That username already exists. Pick another.', 'error');
+          return;
+        }
+        const newLeader = {
+          id: uid('dl'),
+          name: document.getElementById('dl-name').value.trim(),
+          department: document.getElementById('dl-dept').value.trim(),
+          username,
+          phone: document.getElementById('dl-phone').value.trim(),
+          password: document.getElementById('dl-pw').value.trim(),
+          createdAt: new Date().toISOString().slice(0, 10)
+        };
+        state.departmentLeaders.unshift(newLeader);
+        saveState();
+        closeModal();
+        showToast(`Added ${newLeader.name}! Password: ${newLeader.password}`);
+        renderApp();
+      });
+    }
+
+    function openAssignCampusTaskModal() {
+      if (state.departmentLeaders.length === 0) {
+        showToast('Please add a Department Leader first.', 'warning');
+        return;
+      }
+      openModal('Assign Task to Department Leader', `
+        <form id="assign-ct-form" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Task Title</label>
+            <input id="ct-title" type="text" required placeholder="e.g. Submit Mid-Semester Attendance Summary" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Target Department Leader</label>
+            <select id="ct-dept" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-none">
+              ${state.departmentLeaders.map(d => `<option value="${d.id}">${escapeHtml(d.department)} — ${escapeHtml(d.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Priority</label>
+              <select id="ct-priority" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                <option>High</option>
+                <option selected>Medium</option>
+                <option>Low</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Due Date</label>
+              <input id="ct-due" type="date" required value="2026-12-20" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Instructions / Description</label>
+            <textarea id="ct-desc" rows="3" required placeholder="Provide clear expectations for the department leader..." class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none"></textarea>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-semibold">Assign Task</button>
+          </div>
+        </form>
+      `);
+
+      document.getElementById('assign-ct-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.campusTasks.unshift({
+          id: uid('ct'),
+          title: document.getElementById('ct-title').value.trim(),
+          departmentId: document.getElementById('ct-dept').value,
+          priority: document.getElementById('ct-priority').value,
+          dueDate: document.getElementById('ct-due').value,
+          description: document.getElementById('ct-desc').value.trim(),
+          status: 'Pending',
+          verifiedByCampus: false,
+          leaderUpdateNote: '',
+          photoProof: '',
+          updatedAt: nowStr()
+        });
+        saveState();
+        closeModal();
+        showToast('Task assigned to department leader!');
+        renderApp();
+      });
+    }
+
+    // =========================================================================
+    // 2. DEPARTMENT LEADER PANEL
+    // =========================================================================
+    function renderDeptPanel() {
+      const body = document.getElementById('panel-body');
+      const dept = session.user;
+      const myCampusTasks = state.campusTasks.filter(t => t.departmentId === dept.id);
+      const myStudents = state.students.filter(s => s.departmentId === dept.id);
+      const myStudentTasks = state.studentTasks.filter(t => t.departmentId === dept.id);
+      const tab = session.activeTab;
+
+      if (tab === 'overview') {
+        body.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-xs font-semibold uppercase text-slate-500">From Campus Leaders</div>
+              <div class="text-2xl font-bold text-slate-900 mt-2">${myCampusTasks.filter(t => t.status === 'Completed').length} / ${myCampusTasks.length}</div>
+              <div class="text-xs text-slate-500 mt-1">Tasks completed & reported</div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-xs font-semibold uppercase text-slate-500">My Students</div>
+              <div class="text-2xl font-bold text-slate-900 mt-2">${myStudents.length}</div>
+              <div class="text-xs text-slate-500 mt-1">Enrolled with admission numbers</div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-xs font-semibold uppercase text-slate-500">Student Duties Done</div>
+              <div class="text-2xl font-bold text-emerald-700 mt-2">${myStudentTasks.filter(t => t.status === 'Completed').length} / ${myStudentTasks.length}</div>
+              <div class="text-xs text-slate-500 mt-1">${myStudentTasks.filter(t => t.photoProof).length} with photo proof</div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-xs font-semibold uppercase text-slate-500">Dept Complaints</div>
+              <div class="text-2xl font-bold text-rose-700 mt-2">${state.complaints.filter(c => c.departmentId === dept.id && c.status !== 'Resolved').length}</div>
+              <div class="text-xs text-slate-500 mt-1">Active student reports</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h2 class="text-base font-bold text-slate-900">Recent Student Duty Updates</h2>
+                <button type="button" id="dept-ov-assign-st" class="px-3 py-1.5 rounded-xl bg-emerald-800 text-white text-xs font-semibold hover:bg-emerald-900">+ Assign Student Duty</button>
+              </div>
+              ${myStudentTasks.length ? myStudentTasks.map(t => renderDeptStudentTaskRow(t)).join('') : '<p class="text-sm text-slate-500 py-4">No student duties assigned yet.</p>'}
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col">
+              <h2 class="text-base font-bold text-slate-900 mb-1">Department Duty Progress</h2>
+              <p class="text-xs text-slate-500 mb-4">Student duties status overview</p>
+              <div class="relative h-60 flex-1">
+                <canvas id="dept-overview-chart"></canvas>
+              </div>
+            </div>
+          </div>
+        `;
+        document.getElementById('dept-ov-assign-st').addEventListener('click', openAssignStudentTaskModal);
+        bindDeptStudentTaskActions();
+        renderOverviewChart('dept-overview-chart', myStudentTasks);
+      }
+
+      else if (tab === 'campus-tasks') {
+        body.innerHTML = `
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Tasks from Campus Leaders</h2>
+            <p class="text-xs text-slate-500">Update task progress, upload photo proof, and report back to Campus Leaders</p>
+          </div>
+          <div class="space-y-3">
+            ${myCampusTasks.length ? myCampusTasks.map(t => `
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <div class="flex items-center gap-2 mb-1">
+                      ${statusBadge(t.status)}
+                      ${priorityBadge(t.priority)}
+                      ${t.verifiedByCampus ? '<span class="px-2 py-0.5 rounded-full bg-emerald-700 text-white text-[11px] font-semibold">Campus Verified</span>' : ''}
+                    </div>
+                    <h3 class="text-base font-bold text-slate-900">${escapeHtml(t.title)}</h3>
+                    <p class="text-xs text-slate-600 mt-0.5">${escapeHtml(t.description)}</p>
+                  </div>
+                  <div class="text-xs text-slate-500">Due: <span class="font-semibold text-slate-800">${escapeHtml(t.dueDate)}</span></div>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                  <div class="text-xs text-slate-600">
+                    ${t.leaderUpdateNote ? `<strong>Your Note:</strong> ${escapeHtml(t.leaderUpdateNote)}` : 'No update sent to Campus Leaders yet.'}
+                  </div>
+                  <div class="flex items-center gap-2">
+                    ${t.photoProof ? `<button type="button" data-view-ct-photo="${t.id}" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">View Photo</button>` : ''}
+                    <button type="button" data-update-ct="${t.id}" class="px-3.5 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-semibold">Update & Upload Photo</button>
+                  </div>
+                </div>
+              </div>
+            `).join('') : '<div class="bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">No tasks assigned from Campus Leaders yet.</div>'}
+          </div>
+        `;
+        document.querySelectorAll('[data-view-ct-photo]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const t = state.campusTasks.find(x => x.id === btn.getAttribute('data-view-ct-photo'));
+            if (t && t.photoProof) openPhotoModal(t.photoProof, t.title, t.leaderUpdateNote);
+          });
+        });
+        document.querySelectorAll('[data-update-ct]').forEach(btn => {
+          btn.addEventListener('click', () => openUpdateCampusTaskModal(btn.getAttribute('data-update-ct')));
+        });
+      }
+
+      else if (tab === 'student-tasks') {
+        body.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">Student Duties & Verification</h2>
+              <p class="text-xs text-slate-500">Assign duties to students and verify their uploaded photo proofs</p>
+            </div>
+            <button type="button" id="new-st-task-btn" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-semibold shadow-sm">
+              <i data-lucide="plus" class="w-4 h-4"></i> Assign Duty to Student
+            </button>
+          </div>
+          <div class="space-y-3">
+            ${myStudentTasks.length ? myStudentTasks.map(t => renderDeptStudentTaskRow(t)).join('') : '<div class="bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">No student duties assigned yet.</div>'}
+          </div>
+        `;
+        document.getElementById('new-st-task-btn').addEventListener('click', openAssignStudentTaskModal);
+        bindDeptStudentTaskActions();
+      }
+
+      else if (tab === 'students') {
+        body.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">Department Students (Enrollment Numbers)</h2>
+              <p class="text-xs text-slate-500">Students log in with username <code class="px-1.5 py-0.5 bg-slate-100 rounded font-mono text-emerald-800">student</code> and their Enrollment Number as password</p>
+            </div>
+            <button type="button" id="add-student-btn" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-semibold shadow-sm">
+              <i data-lucide="user-plus" class="w-4 h-4"></i> Add Student
+            </button>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                  <tr>
+                    <th class="px-4 py-3 font-semibold">Enrollment No.</th>
+                    <th class="px-4 py-3 font-semibold">Student Name</th>
+                    <th class="px-4 py-3 font-semibold">Batch / Class</th>
+                    <th class="px-4 py-3 font-semibold">Phone</th>
+                    <th class="px-4 py-3 font-semibold">Duties</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${myStudents.map(s => {
+                    const count = state.studentTasks.filter(t => t.studentId === s.id).length;
+                    return `
+                      <tr class="hover:bg-slate-50/60">
+                        <td class="px-4 py-3 font-mono font-bold text-emerald-800">${escapeHtml(s.enrollNum)}</td>
+                        <td class="px-4 py-3 font-semibold text-slate-900">${escapeHtml(s.name)}</td>
+                        <td class="px-4 py-3 text-slate-600">${escapeHtml(s.batch || '—')}</td>
+                        <td class="px-4 py-3 text-slate-500 text-xs">${escapeHtml(s.phone || '—')}</td>
+                        <td class="px-4 py-3 text-xs font-medium text-slate-700">${count} assigned</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+        document.getElementById('add-student-btn').addEventListener('click', openAddStudentModal);
+      }
+
+      else if (tab === 'complaints') {
+        renderComplaintsView(true);
+      }
+    }
+
+    function renderDeptStudentTaskRow(t) {
+      const st = state.students.find(s => s.id === t.studentId);
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <div class="flex flex-wrap items-center gap-2 mb-1">
+                ${statusBadge(t.status)}
+                ${priorityBadge(t.priority)}
+                ${t.verifiedByDept ? '<span class="px-2 py-0.5 rounded-full bg-emerald-700 text-white text-[11px] font-semibold">Verified</span>' : ''}
+              </div>
+              <h3 class="text-sm sm:text-base font-bold text-slate-900">${escapeHtml(t.title)}</h3>
+              <p class="text-xs text-slate-600">${escapeHtml(t.description)}</p>
+            </div>
+            <div class="text-right text-xs text-slate-500">
+              <div class="font-semibold text-slate-800">${escapeHtml(st ? st.name : 'Unknown')}</div>
+              <div class="font-mono text-emerald-800">${escapeHtml(st ? st.enrollNum : '')}</div>
+              <div>Due: ${escapeHtml(t.dueDate)}</div>
+            </div>
+          </div>
+          ${t.studentNote || t.photoProof ? `
+            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs text-slate-700">
+                <strong>Student Update:</strong> ${escapeHtml(t.studentNote || 'Photo uploaded.')}
+              </div>
+              <div class="flex items-center gap-2">
+                ${t.photoProof ? `<button type="button" data-view-st-photo="${t.id}" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-800 hover:bg-slate-100">Inspect Photo</button>` : ''}
+                ${!t.verifiedByDept && t.status === 'Completed' ? `<button type="button" data-verify-st="${t.id}" class="px-2.5 py-1 rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800">Verify</button>` : ''}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function bindDeptStudentTaskActions() {
+      document.querySelectorAll('[data-view-st-photo]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const t = state.studentTasks.find(x => x.id === btn.getAttribute('data-view-st-photo'));
+          if (t && t.photoProof) openPhotoModal(t.photoProof, t.title, t.studentNote);
+        });
+      });
+      document.querySelectorAll('[data-verify-st]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const t = state.studentTasks.find(x => x.id === btn.getAttribute('data-verify-st'));
+          if (t) {
+            t.verifiedByDept = true;
+            saveState();
+            showToast('Student duty verified!');
+            renderApp();
+          }
+        });
+      });
+    }
+
+    function openAddStudentModal() {
+      openModal('Add Student with Enrollment Number', `
+        <form id="add-student-form" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Student Full Name</label>
+            <input id="st-name" type="text" required placeholder="e.g. Muhammed Anas" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Enrollment / Admission No.</label>
+              <input id="st-enroll" type="text" required placeholder="e.g. DH2405" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-mono uppercase focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Batch / Class</label>
+              <input id="st-batch" type="text" placeholder="e.g. Degree Year 1" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Phone Number</label>
+            <input id="st-phone" type="text" placeholder="+91 9..." class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+          </div>
+          <p class="text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-200">
+            Student will sign in using username <strong>student</strong> and password <strong>their Enrollment Number</strong>.
+          </p>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-semibold">Add Student</button>
+          </div>
+        </form>
+      `);
+
+      document.getElementById('add-student-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const enrollNum = document.getElementById('st-enroll').value.trim().toUpperCase();
+        if (state.students.some(s => s.enrollNum.toLowerCase() === enrollNum.toLowerCase())) {
+          showToast('A student with this Enrollment Number already exists.', 'error');
+          return;
+        }
+        state.students.unshift({
+          id: uid('st'),
+          name: document.getElementById('st-name').value.trim(),
+          enrollNum,
+          departmentId: session.user.id,
+          batch: document.getElementById('st-batch').value.trim(),
+          phone: document.getElementById('st-phone').value.trim()
+        });
+        saveState();
+        closeModal();
+        showToast(`Student added with Enrollment No. ${enrollNum}`);
+        renderApp();
+      });
+    }
+
+    function openAssignStudentTaskModal() {
+      const myStudents = state.students.filter(s => s.departmentId === session.user.id);
+      if (myStudents.length === 0) {
+        showToast('Please add a student to your department first.', 'warning');
+        return;
+      }
+      openModal('Assign Duty to Student', `
+        <form id="assign-st-form" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Duty Title</label>
+            <input id="stt-title" type="text" required placeholder="e.g. Arrange Library Study Hall Tables" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Assign To Student</label>
+            <select id="stt-student" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+              ${myStudents.map(s => `<option value="${s.id}">${escapeHtml(s.name)} (${escapeHtml(s.enrollNum)})</option>`).join('')}
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Priority</label>
+              <select id="stt-priority" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                <option>High</option>
+                <option selected>Medium</option>
+                <option>Low</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Due Date</label>
+              <input id="stt-due" type="date" required value="2026-12-19" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Instructions</label>
+            <textarea id="stt-desc" rows="3" required placeholder="Describe the duty clearly..." class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm"></textarea>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-semibold">Assign Duty</button>
+          </div>
+        </form>
+      `);
+
+      document.getElementById('assign-st-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.studentTasks.unshift({
+          id: uid('stt'),
+          title: document.getElementById('stt-title').value.trim(),
+          studentId: document.getElementById('stt-student').value,
+          departmentId: session.user.id,
+          priority: document.getElementById('stt-priority').value,
+          dueDate: document.getElementById('stt-due').value,
+          description: document.getElementById('stt-desc').value.trim(),
+          status: 'Pending',
+          verifiedByDept: false,
+          studentNote: '',
+          photoProof: '',
+          updatedAt: nowStr()
+        });
+        saveState();
+        closeModal();
+        showToast('Duty assigned to student!');
+        renderApp();
+      });
+    }
+
+    function openUpdateCampusTaskModal(taskId) {
+      const t = state.campusTasks.find(x => x.id === taskId);
+      if (!t) return;
+      let pendingPhoto = t.photoProof || '';
+
+      openModal('Update Campus Leaders on Task', `
+        <form id="upd-ct-form" class="space-y-4">
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-sm font-semibold text-slate-900">${escapeHtml(t.title)}</div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Status</label>
+            <select id="uct-status" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+              <option ${t.status === 'Pending' ? 'selected' : ''}>Pending</option>
+              <option ${t.status === 'In Progress' ? 'selected' : ''}>In Progress</option>
+              <option ${t.status === 'Completed' ? 'selected' : ''}>Completed</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Progress Note for Campus Leaders</label>
+            <textarea id="uct-note" rows="3" placeholder="Share completion details or blockers..." class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm">${escapeHtml(t.leaderUpdateNote || '')}</textarea>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Photo Proof (to verify solved)</label>
+            <input id="uct-photo-input" type="file" accept="image/*" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-800 hover:file:bg-emerald-100" />
+            <div id="uct-photo-preview" class="mt-2">${pendingPhoto ? `<img src="${pendingPhoto}" class="h-28 rounded-xl border border-slate-200 object-cover" />` : ''}</div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-600">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-semibold">Send Update</button>
+          </div>
+        </form>
+      `);
+
+      document.getElementById('uct-photo-input').addEventListener('change', (e) => {
+        handlePhotoFileInput(e.target, (dataUrl) => {
+          pendingPhoto = dataUrl;
+          document.getElementById('uct-photo-preview').innerHTML = `<img src="${dataUrl}" class="h-28 rounded-xl border border-slate-200 object-cover" />`;
+        });
+      });
+
+      document.getElementById('upd-ct-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        t.status = document.getElementById('uct-status').value;
+        t.leaderUpdateNote = document.getElementById('uct-note').value.trim();
+        t.photoProof = pendingPhoto;
+        t.updatedAt = nowStr();
+        saveState();
+        closeModal();
+        showToast('Update sent to Campus Leaders!');
+        renderApp();
+      });
+    }
+
+    // =========================================================================
+    // 3. STUDENT PANEL
+    // =========================================================================
+    function renderStudentPanel() {
+      const body = document.getElementById('panel-body');
+      const st = session.user;
+      const myTasks = state.studentTasks.filter(t => t.studentId === st.id);
+      const dept = state.departmentLeaders.find(d => d.id === st.departmentId);
+      const tab = session.activeTab;
+
+      if (tab === 'duties') {
+        const total = myTasks.length;
+        const completed = myTasks.filter(t => t.status === 'Completed').length;
+        const inProg = myTasks.filter(t => t.status === 'In Progress').length;
+        const pending = myTasks.filter(t => t.status === 'Pending').length;
+        const rate = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+        body.innerHTML = `
+          <div class="bg-gradient-to-r from-emerald-900 to-emerald-800 rounded-2xl p-5 sm:p-6 text-white shadow-sm flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div class="text-xs uppercase tracking-wider text-emerald-200 font-semibold">${escapeHtml(dept ? dept.department : 'Department')} • ${escapeHtml(st.batch || 'Student')}</div>
+              <h2 class="text-xl sm:text-2xl font-bold mt-1">Assalamu Alaikum, ${escapeHtml(st.name)}</h2>
+              <p class="text-xs sm:text-sm text-emerald-100 mt-1">Enrollment Number: <span class="font-mono font-bold bg-white/15 px-2 py-0.5 rounded">${escapeHtml(st.enrollNum)}</span></p>
+            </div>
+            <div class="text-right">
+              <div class="text-3xl font-bold">${rate}%</div>
+              <div class="text-xs text-emerald-200">Duty Completion Rate</div>
+            </div>
+          </div>
+
+          <!-- Duty Analysis KPIs -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-xs font-semibold text-slate-500">Total Duties</div>
+              <div class="text-2xl font-bold text-slate-900 mt-1">${total}</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-xs font-semibold text-slate-500">Completed</div>
+              <div class="text-2xl font-bold text-emerald-700 mt-1">${completed}</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-xs font-semibold text-slate-500">In Progress</div>
+              <div class="text-2xl font-bold text-amber-600 mt-1">${inProg}</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="text-xs font-semibold text-slate-500">Pending</div>
+              <div class="text-2xl font-bold text-slate-700 mt-1">${pending}</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 space-y-3">
+              <h3 class="text-base font-bold text-slate-900">Your Assigned Duties</h3>
+              ${myTasks.length ? myTasks.map(t => `
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+                  <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div class="flex flex-wrap items-center gap-2 mb-1">
+                        ${statusBadge(t.status)}
+                        ${priorityBadge(t.priority)}
+                        ${t.verifiedByDept ? '<span class="px-2 py-0.5 rounded-full bg-emerald-700 text-white text-[11px] font-semibold">Leader Verified</span>' : ''}
+                      </div>
+                      <h4 class="text-base font-bold text-slate-900">${escapeHtml(t.title)}</h4>
+                      <p class="text-xs text-slate-600 mt-0.5">${escapeHtml(t.description)}</p>
+                    </div>
+                    <div class="text-xs text-slate-500">Due: <span class="font-semibold text-slate-800">${escapeHtml(t.dueDate)}</span></div>
+                  </div>
+                  <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                    <div class="text-xs text-slate-500">${t.studentNote ? `Note: ${escapeHtml(t.studentNote)}` : 'Upload photo proof once solved.'}</div>
+                    <div class="flex items-center gap-2">
+                      ${t.photoProof ? `<button type="button" data-view-my-photo="${t.id}" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">View Photo</button>` : ''}
+                      <button type="button" data-update-my-task="${t.id}" class="px-3.5 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-semibold">Update & Upload Photo</button>
+                    </div>
+                  </div>
+                </div>
+              `).join('') : '<div class="bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">No duties assigned to you yet.</div>'}
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col">
+              <h3 class="text-base font-bold text-slate-900 mb-1">Duty Analysis</h3>
+              <p class="text-xs text-slate-500 mb-4">Visual breakdown of your assigned tasks</p>
+              <div class="relative h-60 flex-1">
+                <canvas id="student-duty-chart"></canvas>
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.querySelectorAll('[data-view-my-photo]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const t = state.studentTasks.find(x => x.id === btn.getAttribute('data-view-my-photo'));
+            if (t && t.photoProof) openPhotoModal(t.photoProof, t.title, t.studentNote);
+          });
+        });
+        document.querySelectorAll('[data-update-my-task]').forEach(btn => {
+          btn.addEventListener('click', () => openUpdateStudentTaskModal(btn.getAttribute('data-update-my-task')));
+        });
+        renderOverviewChart('student-duty-chart', myTasks);
+      }
+
+      else if (tab === 'complaints') {
+        renderComplaintsView(false);
+      }
+    }
+
+    function openUpdateStudentTaskModal(taskId) {
+      const t = state.studentTasks.find(x => x.id === taskId);
+      if (!t) return;
+      let pendingPhoto = t.photoProof || '';
+
+      openModal('Update Duty & Upload Photo Proof', `
+        <form id="upd-st-form" class="space-y-4">
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-sm font-semibold text-slate-900">${escapeHtml(t.title)}</div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Duty Status</label>
+            <select id="ust-status" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+              <option ${t.status === 'Pending' ? 'selected' : ''}>Pending</option>
+              <option ${t.status === 'In Progress' ? 'selected' : ''}>In Progress</option>
+              <option ${t.status === 'Completed' ? 'selected' : ''}>Completed</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Completion Note</label>
+            <textarea id="ust-note" rows="3" placeholder="Explain what you completed..." class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm">${escapeHtml(t.studentNote || '')}</textarea>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Upload Photo Proof (for Leaders to verify)</label>
+            <input id="ust-photo-input" type="file" accept="image/*" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-800 hover:file:bg-emerald-100" />
+            <div id="ust-photo-preview" class="mt-2">${pendingPhoto ? `<img src="${pendingPhoto}" class="h-28 rounded-xl border border-slate-200 object-cover" />` : ''}</div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-600">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-semibold">Save Update</button>
+          </div>
+        </form>
+      `);
+
+      document.getElementById('ust-photo-input').addEventListener('change', (e) => {
+        handlePhotoFileInput(e.target, (dataUrl) => {
+          pendingPhoto = dataUrl;
+          document.getElementById('ust-photo-preview').innerHTML = `<img src="${dataUrl}" class="h-28 rounded-xl border border-slate-200 object-cover" />`;
+        });
+      });
+
+      document.getElementById('upd-st-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        t.status = document.getElementById('ust-status').value;
+        t.studentNote = document.getElementById('ust-note').value.trim();
+        t.photoProof = pendingPhoto;
+        t.updatedAt = nowStr();
+        saveState();
+        closeModal();
+        showToast('Duty updated! Department leader has been notified.');
+        renderApp();
+      });
+    }
+
+    // =========================================================================
+    // SHARED COMPLAINTS VIEW (ALL STUDENTS REPORT -> NOTIFIES LEADERS)
+    // =========================================================================
+    function renderComplaintsView(isLeader) {
+      const body = document.getElementById('panel-body');
+      const list = session.role === 'dept'
+        ? state.complaints.filter(c => c.departmentId === session.user.id)
+        : state.complaints;
+
+      body.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">${isLeader ? 'Student Complaints & Leader Notifications' : 'Report a Complaint to Leaders'}</h2>
+            <p class="text-xs text-slate-500">Complaints submitted by students automatically notify both Department Leaders and Campus Leaders</p>
+          </div>
+          ${!isLeader ? `
+            <button type="button" id="new-complaint-btn" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-sm font-semibold shadow-sm">
+              <i data-lucide="megaphone" class="w-4 h-4"></i> Submit New Complaint
+            </button>
+          ` : ''}
+        </div>
+
+        <div class="space-y-3">
+          ${list.length ? list.map(c => {
+            const st = state.students.find(s => s.id === c.studentId);
+            const dl = state.departmentLeaders.find(d => d.id === c.departmentId);
+            return `
+              <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-2.5">
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <div class="flex flex-wrap items-center gap-2 mb-1">
+                      ${statusBadge(c.status)}
+                      ${priorityBadge(c.urgency)}
+                      <span class="text-[11px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">${escapeHtml(c.category)}</span>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-900">${escapeHtml(c.title)}</h3>
+                    <p class="text-xs text-slate-600 mt-0.5">${escapeHtml(c.description)}</p>
+                  </div>
+                  <div class="text-right text-xs text-slate-500">
+                    <div class="font-semibold text-slate-800">${escapeHtml(st ? `${st.name} (${st.enrollNum})` : 'Student')}</div>
+                    <div>${escapeHtml(dl ? dl.department : '')}</div>
+                    <div>${escapeHtml(c.createdAt)}</div>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+                  <span class="text-emerald-700 font-medium inline-flex items-center gap-1">
+                    <i data-lucide="bell" class="w-3.5 h-3.5"></i> Notified: Campus & Dept Leaders
+                  </span>
+                  ${isLeader ? `
+                    <div class="flex items-center gap-2">
+                      ${c.status !== 'In Review' && c.status !== 'Resolved' ? `<button type="button" data-cmp-status="In Review" data-cmp-id="${c.id}" class="px-3 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-semibold hover:bg-amber-100">Mark In Review</button>` : ''}
+                      ${c.status !== 'Resolved' ? `<button type="button" data-cmp-status="Resolved" data-cmp-id="${c.id}" class="px-3 py-1 rounded-lg bg-emerald-700 text-white font-semibold hover:bg-emerald-800">Mark Resolved</button>` : ''}
+                    </div>
+                  ` : ''}
+                </div>
+              </div>
+            `;
+          }).join('') : '<div class="bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">No complaints reported.</div>'}
+        </div>
+      `;
+
+      const newCmpBtn = document.getElementById('new-complaint-btn');
+      if (newCmpBtn) newCmpBtn.addEventListener('click', openNewComplaintModal);
+
+      document.querySelectorAll('[data-cmp-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const c = state.complaints.find(x => x.id === btn.getAttribute('data-cmp-id'));
+          if (c) {
+            c.status = btn.getAttribute('data-cmp-status');
+            saveState();
+            showToast(`Complaint marked as ${c.status}`);
+            renderApp();
+          }
+        });
+      });
+    }
+
+    function openNewComplaintModal() {
+      openModal('Report a Complaint', `
+        <form id="new-cmp-form" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Complaint Subject</label>
+            <input id="cmp-title" type="text" required placeholder="e.g. Hostel Lighting Issue in Corridor" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+              <select id="cmp-cat" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                <option>Campus Facilities</option>
+                <option>Academic Equipment</option>
+                <option>Hostel & Mess</option>
+                <option>General / Other</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Urgency</label>
+              <select id="cmp-urg" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                <option>High</option>
+                <option selected>Medium</option>
+                <option>Low</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Details</label>
+            <textarea id="cmp-desc" rows="3" required placeholder="Describe the issue clearly so leaders can act quickly..." class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm"></textarea>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-600">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-sm font-semibold">Submit & Notify Leaders</button>
+          </div>
+        </form>
+      `);
+
+      document.getElementById('new-cmp-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.complaints.unshift({
+          id: uid('cmp'),
+          title: document.getElementById('cmp-title').value.trim(),
+          category: document.getElementById('cmp-cat').value,
+          urgency: document.getElementById('cmp-urg').value,
+          description: document.getElementById('cmp-desc').value.trim(),
+          studentId: session.user.id,
+          departmentId: session.user.departmentId,
+          status: 'Open',
+          notifiedCampus: true,
+          notifiedDept: true,
+          createdAt: nowStr()
+        });
+        saveState();
+        closeModal();
+        showToast('Complaint submitted! Campus & Department Leaders have been notified.', 'warning');
+        renderApp();
+      });
+    }
+
+    // =========================================================================
+    // CHART.JS HELPER
+    // =========================================================================
+    function renderOverviewChart(canvasId, tasks) {
+      const ctx = document.getElementById(canvasId);
+      if (!ctx || !window.Chart) return;
+      const done = tasks.filter(t => t.status === 'Completed').length;
+      const prog = tasks.filter(t => t.status === 'In Progress').length;
+      const pend = tasks.filter(t => t.status === 'Pending').length;
+      chartInstances[canvasId] = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Completed', 'In Progress', 'Pending'],
+          datasets: [{
+            data: [done, prog, pend],
+            backgroundColor: ['#047857', '#d97706', '#94a3b8'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '66%',
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 12, padding: 14, font: { size: 12 } } }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // INIT
+    // =========================================================================
+    renderLogin();
+  </script>
+</body>
+</html>
